@@ -11,7 +11,8 @@ AS SELECT * FROM (
       CASE WHEN NOT (
         (billing_code_type = 'CPT' AND billing_code RLIKE '^[0-9]{5}$')
         OR (billing_code_type = 'HCPCS' AND billing_code RLIKE '^[A-Z][0-9]{4}$')
-      ) THEN 'valid_billing_code' END
+      ) THEN 'valid_billing_code' END,
+      CASE WHEN NOT (negotiated_rate < 100000) THEN 'plausible_rate' END
     ), rule -> rule IS NOT NULL) AS failed_rules
   FROM STREAM(rates_exploded)
 )
