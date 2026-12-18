@@ -1,0 +1,14 @@
+resources:
+  pipelines:
+    sdp_cicd_workshop_price_transparency_pipeline:
+      name: sdp_cicd_workshop_price_transparency_pipeline
+      serverless: true
+      continuous: false
+      catalog: ${var.catalog}
+      schema: ${var.schema}
+      root_path: ../src/pipeline
+      libraries:
+        - glob:
+            include: ../src/pipeline/transformations/**
+      configuration:
+        landing_path: /Volumes/${var.catalog}/${var.schema}/${var.volume}

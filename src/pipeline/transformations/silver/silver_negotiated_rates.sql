@@ -1,0 +1,13 @@
+-- Silver: validated negotiated rates (invalid rows dropped; see silver_rates_quarantine)
+CREATE OR REFRESH STREAMING TABLE silver_negotiated_rates (
+  CONSTRAINT valid_rate EXPECT (negotiated_rate IS NOT NULL AND negotiated_rate > 0) ON VIOLATION DROP ROW,
+  CONSTRAINT valid_npi EXPECT (provider_npi IS NOT NULL AND provider_npi RLIKE '^[0-9]{10}$') ON VIOLATION DROP ROW,
+  CONSTRAINT valid_billing_code EXPECT (
+    (billing_code_type = 'CPT' AND billing_code RLIKE '^[0-9]{5}$')
+    OR (billing_code_type = 'HCPCS' AND billing_code RLIKE '^[A-Z][0-9]{4}$')
+  ) ON VIOLATION DROP ROW,
+  CONSTRAINT not_expired EXPECT (expiration_date >= last_updated_on)
+)
+COMMENT 'Validated negotiated rates, one row per rate'
+TBLPROPERTIES ('delta.enableRowTracking' = 'true')
+AS SELECT * FROM STREAM(rates_exploded);
