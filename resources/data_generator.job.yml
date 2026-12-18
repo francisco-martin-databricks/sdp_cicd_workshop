@@ -4,8 +4,8 @@
 # Uses the bundle variables catalog, schema and volume (defined in databricks.yml).
 resources:
   jobs:
-    data_generator:
-      name: data_generator
+    sdp_cicd_workshop_data_generator:
+      name: sdp_cicd_workshop_data_generator
       description: Writes synthetic price-transparency files (rates, plans, provider changes, billing codes) to the landing volume.
       max_concurrent_runs: 1
       parameters:

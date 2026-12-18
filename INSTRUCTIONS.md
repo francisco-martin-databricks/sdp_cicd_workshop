@@ -40,7 +40,8 @@ Then create:
   - target prod: mode production, workspace root_path
     /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target},
     with my catalog and prod schema
-- resources/pipeline.yml with a pipeline named price_transparency_pipeline:
+- resources/pipeline.yml with a pipeline named sdp_cicd_workshop_price_transparency_pipeline
+  (use the same name for the resource key):
   - serverless, triggered (not continuous), catalog ${var.catalog}, schema ${var.schema}
   - root_path ../src/pipeline
   - libraries: glob ../src/pipeline/transformations/**
@@ -51,7 +52,7 @@ Do not change resources/data_generator.job.yml.
 
 3. **Deploy to Dev**: open `databricks.yml` → **Deployments** icon → target **dev** → **Deploy**.
    Deploy Dev from the workspace (not the terminal) so the pipeline editor edits the files in your Git folder.
-4. **Generate the first month of data**: in **Bundle resources**, click ▶ next to `data_generator`.
+4. **Generate the first month of data**: in **Bundle resources**, click ▶ next to `sdp_cicd_workshop_data_generator`.
 
 **Check:** the volume `<catalog>.<dev schema>.landing` has the folders `rates`, `plans`, `providers_cdc` and `reference/billing_codes`.
 The run output lists the bad records it injected (`injected_issues`). You compare them in Step 7.
@@ -72,7 +73,7 @@ Each row is one plan + billing code, with a nested `negotiated_rates` array (one
 
 ## Step 3. Bronze: ingest the files
 
-Open the pipeline **[dev &lt;your name&gt;] price_transparency_pipeline** (Jobs & Pipelines). It opens in the Lakeflow Pipelines Editor. Open Genie Code and paste:
+Open the pipeline **[dev &lt;your name&gt;] sdp_cicd_workshop_price_transparency_pipeline** (Jobs & Pipelines). It opens in the Lakeflow Pipelines Editor. Open Genie Code and paste:
 
 ```text
 In transformations/bronze, create four SQL streaming tables, one file each, that ingest
@@ -199,9 +200,9 @@ FROM (
 GROUP BY e.name;
 ```
 
-   The counts match the `injected_issues` in the `data_generator` output. Rejected rows are in `silver_rates_quarantine`.
+   The counts match the `injected_issues` in the `sdp_cicd_workshop_data_generator` output. Rejected rows are in `silver_rates_quarantine`.
 
-3. **Incremental ingestion:** run `data_generator` again (each run writes the next month), then **Run pipeline**. Bronze reads only the new files.
+3. **Incremental ingestion:** run `sdp_cicd_workshop_data_generator` again (each run writes the next month), then **Run pipeline**. Bronze reads only the new files.
 4. **History (SCD Type 2):** every version of the providers that changed:
 
 ```sql
@@ -270,16 +271,16 @@ silver_rates_quarantine. Do not change anything else.
 git checkout main && git pull
 databricks bundle validate -t prod
 databricks bundle deploy -t prod
-databricks bundle run data_generator -t prod        # writes the next month of data
-databricks bundle run price_transparency_pipeline -t prod
+databricks bundle run sdp_cicd_workshop_data_generator -t prod        # writes the next month of data
+databricks bundle run sdp_cicd_workshop_price_transparency_pipeline -t prod
 ```
 
 If Prod already ran before the new rule, rebuild the two silver tables once, then refresh gold:
 
 ```bash
-databricks bundle run price_transparency_pipeline -t prod \
+databricks bundle run sdp_cicd_workshop_price_transparency_pipeline -t prod \
   --full-refresh "silver_negotiated_rates silver_rates_quarantine"
-databricks bundle run price_transparency_pipeline -t prod
+databricks bundle run sdp_cicd_workshop_price_transparency_pipeline -t prod
 ```
 
 **Dev vs Prod in one line:** `dev` deploys a personal copy (`[dev <you>]` prefix, your schema). `prod` deploys one shared copy to the prod schema, and nobody can edit it in the UI.
@@ -332,7 +333,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: databricks/setup-cli@main
       - run: databricks bundle deploy -t prod
-      - run: databricks bundle run price_transparency_pipeline -t prod
+      - run: databricks bundle run sdp_cicd_workshop_price_transparency_pipeline -t prod
 ```
 
 6. **Protect `main`**: require a pull request, one approval and a passing `validate` check.

@@ -7,10 +7,12 @@ The data is synthetic and follows the public CMS *Transparency in Coverage* file
 ## What you build
 
 ```
-data_generator job ──► UC volume  landing/
-                         rates/  plans/  providers_cdc/  reference/billing_codes/
-                              │  Auto Loader
-                              ▼
+sdp_cicd_workshop_data_generator (job)
+          │  writes one month of files per run
+          ▼
+ UC volume landing/   rates/  plans/  providers_cdc/  reference/billing_codes/
+          │  Auto Loader
+          ▼
  Bronze   4 streaming tables: append-only, protected from full refresh
  Silver   validated rates + quarantine table (expectations)
           providers, plans, billing codes with full history (AUTO CDC, SCD Type 2)
