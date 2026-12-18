@@ -1,0 +1,35 @@
+# Reference version of the bundle configuration created in Step 1 of INSTRUCTIONS.md.
+# Workspace host comes from your CLI profile or the DATABRICKS_HOST environment variable.
+bundle:
+  name: sdp_cicd_workshop
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog for all tables and the landing volume
+  schema:
+    description: Schema for this target
+  volume:
+    description: Volume where the data generator writes landing files
+    default: landing
+
+targets:
+  dev:
+    mode: development
+    default: true
+    variables:
+      catalog: main
+      schema: sdp_workshop_dev
+
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: main
+      schema: sdp_workshop_prod
+    # Recommended for real production: deploy and run as a service principal
+    # run_as:
+    #   service_principal_name: <service-principal-application-id>
