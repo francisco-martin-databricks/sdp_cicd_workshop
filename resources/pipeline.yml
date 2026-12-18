@@ -1,8 +1,8 @@
 # SDP pipeline: bronze (Auto Loader) -> silver (expectations + AUTO CDC SCD2) -> gold (star schema)
 resources:
   pipelines:
-    price_transparency_pipeline:
-      name: price_transparency_pipeline
+    sdp_cicd_workshop_price_transparency_pipeline:
+      name: sdp_cicd_workshop_price_transparency_pipeline
       catalog: ${var.catalog}
       schema: ${var.schema}
       serverless: true
