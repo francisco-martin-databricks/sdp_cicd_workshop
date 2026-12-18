@@ -1,0 +1,42 @@
+# Data generator job: writes synthetic price-transparency files to the landing volume.
+#   mode=reset        delete landing files and write batch 1
+#   mode=incremental  write the next monthly batch (default)
+# Uses the bundle variables catalog, schema and volume (defined in databricks.yml).
+resources:
+  jobs:
+    data_generator:
+      name: data_generator
+      description: Writes synthetic price-transparency files (rates, plans, provider changes, billing codes) to the landing volume.
+      max_concurrent_runs: 1
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${var.schema}
+        - name: volume
+          default: ${var.volume}
+        - name: mode
+          default: incremental
+        - name: batch_id
+          default: auto
+        - name: seed
+          default: "42"
+        - name: bad_record_pct
+          default: "5"
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"
+      tasks:
+        - task_key: generate_data
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/data_generator/generate_data.py
+            parameters:
+              - --catalog={{job.parameters.catalog}}
+              - --schema={{job.parameters.schema}}
+              - --volume={{job.parameters.volume}}
+              - --mode={{job.parameters.mode}}
+              - --batch_id={{job.parameters.batch_id}}
+              - --seed={{job.parameters.seed}}
+              - --bad_record_pct={{job.parameters.bad_record_pct}}
