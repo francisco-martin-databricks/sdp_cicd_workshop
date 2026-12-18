@@ -50,12 +50,11 @@ Do not change resources/data_generator.job.yml.
 ```
 
 3. **Deploy to Dev**: open `databricks.yml` → **Deployments** icon → target **dev** → **Deploy**.
-4. **Generate the first month of data**: in **Bundle resources**, run `data_generator` with parameter `mode` = `reset`.
+   Deploy Dev from the workspace (not the terminal) so the pipeline editor edits the files in your Git folder.
+4. **Generate the first month of data**: in **Bundle resources**, click ▶ next to `data_generator`.
 
 **Check:** the volume `<catalog>.<dev schema>.landing` has the folders `rates`, `plans`, `providers_cdc` and `reference/billing_codes`.
-The job output lists how many bad records it injected. Keep it open for Step 7.
-
-> Terminal alternative: `databricks bundle deploy -t dev` then `databricks bundle run data_generator -t dev --params mode=reset`
+The run output lists the bad records it injected (`injected_issues`). You compare them in Step 7.
 
 ---
 
@@ -95,6 +94,8 @@ Why `pipelines.reset.allowed = false`? Bronze is your raw history. If someone ru
 
 ## Step 4. Silver: validate the rates
 
+Expectations keep bad rows out of silver; the quarantine table keeps them for review.
+
 ```text
 In transformations/silver, create:
 
@@ -125,6 +126,8 @@ One file per dataset.
 
 ## Step 5. Silver: keep history with AUTO CDC (SCD Type 2)
 
+AUTO CDC applies inserts, updates and deletes in order, and keeps every version of each record.
+
 ```text
 In transformations/silver, create three SCD Type 2 tables with AUTO CDC, one file each.
 In each file: a temporary view that reads the bronze table with STREAM() and selects and
@@ -152,6 +155,8 @@ CREATE FLOW ... AS AUTO CDC INTO ... STORED AS SCD TYPE 2.
 ---
 
 ## Step 6. Gold: the star schema
+
+Three dimensions and one fact, as materialized views. On serverless they refresh incrementally: only changed rows are processed.
 
 ```text
 In transformations/gold, create a star schema as SQL materialized views, one file each.
@@ -196,7 +201,7 @@ GROUP BY e.name;
 
    The counts match the `injected_issues` in the `data_generator` output. Rejected rows are in `silver_rates_quarantine`.
 
-3. **Incremental ingestion:** run `data_generator` again (`mode` = `incremental`, it writes the next month), then **Run pipeline**. Bronze reads only the new files.
+3. **Incremental ingestion:** run `data_generator` again (each run writes the next month), then **Run pipeline**. Bronze reads only the new files.
 4. **History (SCD Type 2):** every version of the providers that changed:
 
 ```sql
@@ -243,8 +248,9 @@ SELECT * FROM fact_negotiated_rate ORDER BY negotiated_rate DESC LIMIT 10;
 
 ### 8.1 Make the change in Dev
 
-1. Create a branch: Git folder → **Git…** → **Create branch** → `feature/plausible-rate`.
-2. In the pipeline editor, paste:
+1. Save your work so far: Git folder → **Git…** → **Commit & Push** to `main`.
+2. Create a branch: **Git…** → **Create branch** → `feature/plausible-rate`.
+3. In the pipeline editor, paste:
 
 ```text
 Add a drop row expectation plausible_rate: negotiated_rate < 100000 to
@@ -252,11 +258,11 @@ silver_negotiated_rates, and add the same rule to the failed_rules logic of
 silver_rates_quarantine. Do not change anything else.
 ```
 
-3. New rules apply to new data only. Rebuild the two tables from bronze, which still has all the data: in the graph, open the ⋮ menu of `silver_negotiated_rates` and `silver_rates_quarantine` → **Select table for refresh**, then click **Run with full refresh**.
+4. New rules apply to new data only. Rebuild the two tables from bronze, which still has all the data: in the graph, open the ⋮ menu of `silver_negotiated_rates` and `silver_rates_quarantine` → **Select table for refresh**, then click **Run with full refresh**. Then click **Run pipeline** so gold picks up the change.
 
-**Check:** `SELECT max(negotiated_rate) FROM silver_negotiated_rates` is below 100,000, and `silver_rates_quarantine` has rows with `plausible_rate` in `failed_rules`.
+**Check:** `SELECT max(negotiated_rate) FROM fact_negotiated_rate` is below 100,000, and `silver_rates_quarantine` has rows with `plausible_rate` in `failed_rules`.
 
-4. Commit and push the branch (**Git…** → **Commit & Push**), open a pull request, review it and merge it into `main`.
+5. Commit and push the branch (**Git…** → **Commit & Push**), open a pull request, review it and merge it into `main`.
 
 ### 8.2 Deploy to Prod from your terminal
 
@@ -264,15 +270,16 @@ silver_rates_quarantine. Do not change anything else.
 git checkout main && git pull
 databricks bundle validate -t prod
 databricks bundle deploy -t prod
-databricks bundle run data_generator -t prod --params mode=reset     # first deploy only
+databricks bundle run data_generator -t prod        # writes the next month of data
 databricks bundle run price_transparency_pipeline -t prod
 ```
 
-After a new rule, rebuild the affected tables in Prod:
+If Prod already ran before the new rule, rebuild the two silver tables once, then refresh gold:
 
 ```bash
 databricks bundle run price_transparency_pipeline -t prod \
   --full-refresh "silver_negotiated_rates silver_rates_quarantine"
+databricks bundle run price_transparency_pipeline -t prod
 ```
 
 **Dev vs Prod in one line:** `dev` deploys a personal copy (`[dev <you>]` prefix, your schema). `prod` deploys one shared copy to the prod schema, and nobody can edit it in the UI.
@@ -343,7 +350,7 @@ databricks bundle destroy -t dev
 databricks bundle destroy -t prod
 ```
 
-Then drop the dev and prod schemas if you no longer need the data.
+Then drop the dev and prod schemas if you no longer need the data. To start over, do the same and go back to Step 1.3.
 
 ## Troubleshooting
 
